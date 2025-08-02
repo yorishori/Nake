@@ -1,0 +1,55 @@
+
+:root{
+    --screen-on: #96c40a;  
+    --screen-off: #50715a;
+}
+
+
+* {
+    margin: 0;
+    padding: 0;
+    background-color: #2e3442;
+}
+
+#screen {
+    display: flex;
+    align-items: center;
+    justify-content: center; 
+}
+
+
+
+#screen.too-small {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-family: 'VT323', monospace;
+    font-size: 2em;
+    color: black;
+    text-align: center;
+    height: 100vh;
+    width: 100vw;
+}
+
+#screen-grid{
+    display: grid;
+    background-color: var(--screen-off);
+    image-rendering: pixelated;
+    border: 2px solid black;
+}
+
+#screen-grid.on{
+    background-color: var(--screen-on);
+}
+
+.pixel {
+    width: 100%;
+    height: 100%;
+    background-color: #000;
+    opacity: 0;
+    transition: opacity 0.1s;
+}
+
+.pixel.on {
+    opacity: 1;
+}
