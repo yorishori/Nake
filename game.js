@@ -380,7 +380,6 @@ const G = {
             // move snake if in movement frame
             if(G.frameTime%Math.max(1, Math.floor(100/G.vel))==0){
                 moveSnake();
-                screenChange = true;
             }
 
             // check collisions
@@ -388,9 +387,7 @@ const G = {
 
             if(!G.food.apple){
                 if(!generateApple())
-                gameOver();
-                
-                screenChange = true;
+                    gameOver();
             }
 
             if(!G.food.rat){
@@ -404,13 +401,12 @@ const G = {
                 } 
             }
 
-            if(screenChange)
-                updateScreen();
 
             G.frameTime++;
-            if(G.active && !G.pause)
+            if(G.active && !G.pause){
                 gameLoop();
-
+                updateScreen();
+            }
         }, ((1/FPS)*1000));
     }
 
