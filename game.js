@@ -14,7 +14,8 @@ const SCREEN = {
 };
 
 const G = {
-    active:false, 
+    active:false,
+    pause: false,
     score:0, 
     acDir:DIRS.RIGHT,
     vel:1,
@@ -139,7 +140,29 @@ const G = {
         G.frameTime = 0;
 
         // start engine
-        setTimeout(gameLoop, ((1/FPS)*1000));
+        gameLoop();
+    }
+
+    function pauseGame(){
+        if(G.pause){
+            // Clear top
+            clearScreen([0,0], [SCREEN.w-1, tph()+2]);
+            
+            let text = "Paused";
+            let x = Math.floor(SCREEN.w/2)-Math.floor(tpw(text)/2);
+
+            drawText(text,[x,1]);
+        }else{
+            // Clear top
+            clearScreen([0,0], [SCREEN.w-1, tph()+2]);
+
+            // Resume Game
+            showMap();
+            showScore(G.score);
+            drawSnake();
+            gameLoop();
+        }
+        
     }
 
 /*========================================================================================
@@ -338,6 +361,9 @@ const G = {
                 G.acDir=newDir;
         }else if (!G.active && (key==" " || key=="spacebar")){
             startGame();
+        }else if (G.active && (key=="escape")){
+            G.pause = !G.pause;
+            pauseGame();
         }
     }
 
@@ -364,7 +390,9 @@ const G = {
                 updateScreen();
 
             G.frameTime++;
-            gameLoop();
+            if(G.active && !G.pause)
+                gameLoop();
+
         }, ((1/FPS)*1000));
     }
 
