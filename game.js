@@ -24,7 +24,8 @@ const G = {
         {pos:[0,0], dir:DIRS.RIGHT, food:false, asset:ASSETS.SNAKE.BODY},
         {pos:[0,0], dir:DIRS.RIGHT, food:false, asset:ASSETS.SNAKE.TAIL},
     ],
-    frameTime:0
+    frameTime:0,
+    food:{ratTime:0}
 };
 
 /*========================================================================================
@@ -110,20 +111,20 @@ const G = {
         showStart();
 
         // initialize game variables
-        SCREEN.playableArea.startPoint = [1,12];
-        SCREEN.playableArea.endPoint = [(SCREEN.w-2),(SCREEN.h-2)];
+        SCREEN.playableArea.startPoint = [2,11];
+        SCREEN.playableArea.endPoint = [(SCREEN.w-3),(SCREEN.h-2)];
 
         G.active = false;
         G.acDir = DIRS.RIGHT;
         G.score = 0;
-        G.vel = 3;
+        G.vel = 10;
         G.snakeObj = [
             {pos:[0,0], dir:DIRS.RIGHT, food:false, asset:ASSETS.SNAKE.HEAD},
             {pos:[0,0], dir:DIRS.RIGHT, food:false, asset:ASSETS.SNAKE.BODY},
             {pos:[0,0], dir:DIRS.RIGHT, food:false, asset:ASSETS.SNAKE.TAIL},
         ];
 
-        G.snakeObj[0].pos = middlePoint(SCREEN.playableArea.startPoint, SCREEN.playableArea.endPoint);
+        G.snakeObj[0].pos = SCREEN.playableArea.startPoint;//middlePoint(SCREEN.playableArea.startPoint, SCREEN.playableArea.endPoint);
         G.snakeObj[1].pos = [(G.snakeObj[0].pos[0]-apw(G.snakeObj[0].asset)), G.snakeObj[0].pos[1]];
         G.snakeObj[2].pos = [(G.snakeObj[1].pos[0]-apw(G.snakeObj[1].asset)), G.snakeObj[1].pos[1]];
     }
@@ -279,14 +280,19 @@ const G = {
                 drawLine([(SCREEN.w-1),0],[(SCREEN.w-1), (SCREEN.h-1)]);
                 drawLine([0,0],[0, (SCREEN.h-1)]);
                 drawLine([0, (SCREEN.h-1)],[(SCREEN.w-1), (SCREEN.h-1)]);
+
+                drawLine([2,2],[(SCREEN.w-3),2]);
+                drawLine([(SCREEN.w-3),0],[(SCREEN.w-3), (SCREEN.h-3)]);
+                drawLine([2,2],[2, (SCREEN.h-3)]);
+                drawLine([2, (SCREEN.h-3)],[(SCREEN.w-3), (SCREEN.h-3)]);
                 break;
             case BORDERS.MAP:
-                drawLine([0,(9)],[(SCREEN.w),(9)]);
+                drawLine([0,9],[(SCREEN.w-1),9]);
 
-                drawLine([0,(11)],[(SCREEN.w-1),(11)]);
-                drawLine([(SCREEN.w-1),(11)],[(SCREEN.w-1), (SCREEN.h-1)]);
-                drawLine([0,(11)],[0, (SCREEN.h-1)]);
-                drawLine([0, (SCREEN.h-1)],[(SCREEN.w-1), (SCREEN.h-1)]);
+                drawLine([1,10],[(SCREEN.w-2),10]);
+                drawLine([(SCREEN.w-2),10],[(SCREEN.w-2), (SCREEN.h-1)]);
+                drawLine([1,10],[1, (SCREEN.h-1)]);
+                drawLine([1, (SCREEN.h-1)],[(SCREEN.w-2), (SCREEN.h-1)]);
                 break;
         }
     }
@@ -298,7 +304,7 @@ const G = {
         showBorder(BORDERS.FULL);
 
         let x = Math.floor(SCREEN.w/2)-Math.floor(tpw(text)/2);
-        let y = Math.floor(SCREEN.h/2)-Math.floor(tph()/2);
+        let y = Math.floor(SCREEN.h/2)-(Math.floor(tph()/2+spaceBetween/2+aph(spaceAsset)/2));
 
         drawText(text,[x,y]);
 
@@ -371,10 +377,6 @@ const G = {
         setTimeout(()=>{
             let screenChange = false;
 
-            // update animations
-                // check head for food
-                // rotate rat food 
-
             // move snake if in movement frame
             if(G.frameTime%Math.max(1, Math.floor(100/G.vel))==0){
                 moveSnake();
@@ -384,7 +386,23 @@ const G = {
             // check collisions
                 // end game if collided with self
 
-            // generate food if food is consumed
+            if(!G.food.apple){
+                if(!generateApple())
+                gameOver();
+                
+                screenChange = true;
+            }
+
+            if(!G.food.rat){
+                if(randomProbability(G.food.ratTime, FPS*20)){
+                    generateRat()
+                    
+                    screenChange = true;
+                    G.food.ratTime = 0;
+                }else{
+                    G.food.ratTime++;
+                } 
+            }
 
             if(screenChange)
                 updateScreen();
@@ -402,6 +420,19 @@ const G = {
         // move head to next space
         newS[0].pos = movePoint(G.snakeObj[0].pos, 4, dir);
         newS[0].dir = dir;
+
+        // if head intersects bounds, move to the opposite end
+        let body = {pos:newS[0].pos, size:[apw(newS[0].asset),aph(newS[0].asset)]};
+        if(outOfBounds(body,SCREEN.playableArea)){
+            if(newS[0].pos[0]<=SCREEN.playableArea.startPoint[0])
+                newS[0].pos[0] = SCREEN.playableArea.endPoint[0]-(apw(newS[0].asset)-1);
+            else if(newS[0].pos[0]>=SCREEN.playableArea.endPoint[0])
+                newS[0].pos[0] = SCREEN.playableArea.startPoint[0];
+            else if(newS[0].pos[1]<=SCREEN.playableArea.startPoint[1])
+                newS[0].pos[1] = SCREEN.playableArea.endPoint[1]-(aph(newS[0].asset)-1);
+            else if(newS[0].pos[1]>=SCREEN.playableArea.endPoint[1])
+                newS[0].pos[1] = SCREEN.playableArea.startPoint[1];
+        }
         
         /// move rest of body
         for(i=1; i<G.snakeObj.length; i++){
@@ -445,6 +476,7 @@ const G = {
     function updateScreen(){
         showScore(G.score);
         drawSnake();
+        drawFood();
     }
 
     function drawSnake(){
@@ -455,8 +487,45 @@ const G = {
             drawAsset(seg.asset, seg.pos, seg.dir);
         }
     }
+    
+    function drawFood(){
+        if(G.food.rat){
+            drawAsset(ASSETS.FOOD.RAT, G.food.rat, Math.floor(Math.random() * 4));
+        }
 
+        if(G.food.apple){
+            drawAsset(ASSETS.FOOD.APPLE, G.food.apple, Math.floor(Math.random() * 4));
+        }
+    }
 
+    function generateApple(){
+        let pos = generateFood();
+        if(!pos) return false;
+        G.food.apple = pos;
+        return true
+    }
+
+    function generateRat(){
+        let pos = generateFood();
+        if(pos) G.food.rat = pos;
+        return true
+    }
+
+    function generateFood(){
+        let points = [];
+
+        G.snakeObj.forEach((el)=>{
+            points.push(el.pos);
+        });
+
+        if(G.food.rat)
+            points.push(G.food.rat);
+        
+        if(G.food.apple)
+            points.push(G.food.apple);
+
+        return randomPointRestricted(SCREEN.playableArea, points, 4);
+    }
 
 /*========================================================================================
 ------------------------------------------------------------------------------------------
@@ -542,4 +611,71 @@ const G = {
             return true;
 
         return false;
+    }
+
+    /**
+     * 
+     * @param {pos:[x,y], size:[w,h]} body 
+     * @param {startPoint[x,y], endPoint[x,y]} bounds 
+     */
+    function outOfBounds(body, bounds){
+        const [bx, by] = body.pos;
+        const [bw, bh] = body.size;
+        const [startX, startY] = bounds.startPoint;
+        const [endX, endY] = bounds.endPoint;
+
+        const withinX = bx >= startX && (bx + bw - 1) <= endX;
+        const withinY = by >= startY && (by + bh - 1) <= endY;
+
+        return !(withinX && withinY);
+    }
+
+    /**
+     * 
+     * @param {pos:[x,y], size[w,h]} body1 
+     * @param {pos:[x,y], size[w,h]} body2 
+     */
+    function intersectBody(body1, body2){
+        const [x1, y1] = body1.pos;
+        const [w1, h1] = body1.size;
+
+        const [x2, y2] = body2.pos;
+        const [w2, h2] = body2.size;
+
+        const noOverlap = 
+                x1 + w1 <= x2 || 
+                x2 + w2 <= x1 ||
+                y1 + h1 <= y2 || 
+                y2 + h2 <= y1;
+
+        return !noOverlap;
+    }
+
+    function randomPointRestricted(area, restriction, size){
+        const [startX, startY] = area.startPoint;
+        const [endX, endY] = area.endPoint;
+
+        const taken = new Set(restriction.map(([x, y]) => `${x},${y}`));
+        const available = [];
+
+        for (let y = startY; y <= endY - size + 1; y += size) {
+            for (let x = startX; x <= endX - size + 1; x += size) {
+                if (!taken.has(`${x},${y}`)) {
+                    available.push([x, y]);
+                }
+            }
+        }
+
+        if (available.length === 0) return null;
+
+        delete taken;
+
+        return available[Math.floor(Math.random() * available.length)];
+    }
+
+    function randomProbability(time, maxTime){
+        // exponentially reach 1 the higher the time, maxTime indicate when probability is 100%
+        let prob = 1 / (1+Math.exp(-0.1*(time-maxTime/2)));
+        // random between 0 and 1
+        return Math.random() < prob;
     }
