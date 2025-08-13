@@ -101,15 +101,18 @@ const G = {
                             ** MAIN **
 ------------------------------------------------------------------------------------------
 ========================================================================================*/
-    function init(){
-        // create emulation environment
-        createScreen();
-        window.removeEventListener("keydown",movementHandler);
-        window.addEventListener("keydown",movementHandler);
+    function init(all=true){
+        if(all){
+             // create emulation environment
+            createScreen();
+            window.removeEventListener("keydown",movementHandler);
+            window.addEventListener("keydown",movementHandler);
 
-        // initialize graphics
-        clearScreen();
-        showStart();
+            // initialize graphics
+            clearScreen();
+            showStart();
+        }
+       
 
         // initialize game variables
         SCREEN.playableArea.startPoint = [2,11];
@@ -331,6 +334,8 @@ const G = {
     }
 
     function showGameOver(score,winner){
+        clearScreen();
+
         let text1 = winner?"YOU WIN":"GAME OVER";
         let text2 = `SCORE: ${score}`;
         let spaceBetween = 5;
@@ -342,7 +347,9 @@ const G = {
         
         x = Math.floor(SCREEN.w/2)-Math.floor(tpw(text2)/2);
         y = y + tph() + spaceBetween; 
-        drawText(text2,x,y);
+        drawText(text2,[x,y]);
+
+        init(false);
     }
 
 /*========================================================================================
@@ -351,7 +358,7 @@ const G = {
 ------------------------------------------------------------------------------------------
 ========================================================================================*/
     let rSnake = false;
-    let rFood = false;
+    let dFood = 1;
 
     function movementHandler(event){
         const key = event.key.toLowerCase();
@@ -379,34 +386,44 @@ const G = {
 
     function gameLoop(){
         setTimeout(()=>{
-            // food animations
-            if(G.frameTime%(FPS*2)) rFood=true;
 
             // move snake if in movement frame
             if(G.frameTime%Math.max(1, Math.floor(100/G.vel))==0){
                 moveSnake();
+                // check collisions
+                if(snakeCollision()){
+                    showGameOver(G.score,false);
+                    G.active=false;
+                    return;
+                }
                 rSnake = true;
             }
 
-            // check collisions
-                // end game if collided with self
+            
 
+            // generate food
             if(!G.food.apple){
-                if(!generateApple())
-                    gameOver();
-                rFood=true;
+                if(!generateApple()){
+                    showGameOver(G.score,true);
+                    G.active=false;
+                    return;
+                }
+                dFood=Math.floor(Math.random() * 4);
             }
 
             if(!G.food.rat){
                 if(randomProbability(G.food.ratTime, FPS*20)){
                     generateRat();
-                    rFood=true;
+                    dFood=Math.floor(Math.random() * 4);
                     G.food.ratTime = 0;
                 }else{
                     G.food.ratTime++;
                 } 
             }
-
+            
+            // give points for surviving
+            if(G.vel>=20 && G.frameTime%FPS==0)
+                G.score++;
 
             G.frameTime++;
             if(G.active && !G.pause){
@@ -450,11 +467,15 @@ const G = {
 
         // if new position intersects with food, eat it
         if((G.food.apple && intersectBody(body, fBody))){
-            G.score = G.score + (5*G.mult);
+            G.score = Math.floor(G.score + (1*G.mult));
             newS[0].food = true;
+            G.vel ++;
+            G.mult += 0.5;
             delete G.food.apple;
         }else if((G.food.rat && intersectBody(body, rBody))){
-            G.score = G.score + (5*G.mult);
+            G.score = Math.floor(G.score + (3*G.mult));
+            G.vel += 2;
+            G.mult ++;
             newS[0].food = true;
             delete G.food.rat;
         }
@@ -500,8 +521,7 @@ const G = {
 
     function updateScreen(){
         showScore(G.score);
-        if(rSnake){drawSnake();rSnake=false}
-        if(rFood){drawFood();rFood=false}
+        if(rSnake){drawSnake();drawFood();rSnake=false}
     }
 
     function drawSnake(){
@@ -512,14 +532,27 @@ const G = {
             drawAsset(seg.asset, seg.pos, seg.dir);
         }
     }
+
+    function snakeCollision(){
+        let head = {pos:G.snakeObj[0].pos, size:[apw(G.snakeObj[0].asset),aph(G.snakeObj[0].asset)]};
+        let collision = false;
+
+        for(i=1; i<G.snakeObj.length; i++){
+            let body = {pos:G.snakeObj[i].pos, size:[apw(G.snakeObj[i].asset),aph(G.snakeObj[i].asset)]};
+            if(intersectBody(head,body))
+                collision=true;
+        }
+
+        return collision;
+    }
     
     function drawFood(){
         if(G.food.rat){
-            drawAsset(ASSETS.FOOD.RAT, G.food.rat, Math.floor(Math.random() * 4));
+            drawAsset(ASSETS.FOOD.RAT, G.food.rat, dFood);
         }
 
         if(G.food.apple){
-            drawAsset(ASSETS.FOOD.APPLE, G.food.apple, Math.floor(Math.random() * 4));
+            drawAsset(ASSETS.FOOD.APPLE, G.food.apple, dFood);
         }
     }
 
